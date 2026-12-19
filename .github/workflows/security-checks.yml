@@ -1,0 +1,34 @@
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Validate HTML
+        run: npx --yes html-validate "*.html"
+
+      - name: Look for leaked secrets
+        run: |
+          if grep -rEn "sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY" \
+          --exclude-dir=.git --exclude-dir=.github . ; then
+            echo "Possible secret found: remove it and revoke the key"
+            exit 1
+          fi
+
+      - name: Check security headers file
+        run: grep -q "Content-Security-Policy" _headers
